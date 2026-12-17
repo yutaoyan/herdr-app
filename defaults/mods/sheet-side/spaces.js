@@ -12,10 +12,11 @@ import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared,
 const tabDrag = () => { const d = shared("tabdrag"); return d && Date.now() - d.at < 120000 ? d : null; };
 const overRow = (w, e) => {
   const d = tabDrag();
-  if (!d || w.machine || w.id === d.space || shared("tabdrop")?.id === w.id) return;
-  setShared("tabdrop", { id: w.id, x: e.bounds.x, y: e.bounds.y, width: e.bounds.width, height: e.bounds.height });
+  const now = shared("tabdrop");
+  if (!d || w.machine || w.id === d.space || (now?.id === w.id && now.at === d.at)) return;
+  setShared("tabdrop", { id: w.id, at: d.at, x: e.bounds.x, y: e.bounds.y, width: e.bounds.width, height: e.bounds.height });
 };
-const dropTarget = w => Boolean(tabDrag()) && shared("tabdrop")?.id === w.id;
+const dropTarget = w => { const d = tabDrag(), now = shared("tabdrop"); return Boolean(d) && now?.id === w.id && now.at === d.at; };
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).

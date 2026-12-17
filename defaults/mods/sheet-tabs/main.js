@@ -130,18 +130,22 @@ export default class Tabs extends View {
     if (!d.active) {
       if (Math.abs(dx) < DRAG_START && Math.abs(e.position.y - d.startY) / zoom < DRAG_START) return;
       d.active = true;
-      if (d.canMove) setShared("tabdrag", { tab: d.id, space: d.space, at: Date.now() });
+      d.at = Date.now();
+      if (d.canMove) setShared("tabdrag", { tab: d.id, space: d.space, at: d.at });
     }
+    // Only a row's answer to this drag counts, and only while the pointer is still on that row.
     const drop = d.canMove ? shared("tabdrop") : null;
     const p = e.position;
-    const onRow = Boolean(drop) && p.x >= drop.x && p.x <= drop.x + drop.width && p.y >= drop.y && p.y <= drop.y + drop.height;
-    if (drop && !onRow) setShared("tabdrop", null);
+    const onRow = Boolean(drop) && drop.at === d.at && p.x >= drop.x && p.x <= drop.x + drop.width && p.y >= drop.y && p.y <= drop.y + drop.height;
+    // Over the sidebar a release means a space row or nothing, never a new space.
+    const side = findNode(layout(), SIDEBAR.id);
+    const overSidebar = Boolean(side) && !side.hidden && p.x / zoom < (side.size?.px ?? DEFAULT_SIDEBAR_WIDTH);
     d.drop = onRow && drop.id !== d.space && spaces().some(s => s.id === drop.id && !s.machine) ? drop.id : null;
     d.dx = dx;
     d.from = from;
     d.w = this.widths.get(d.id) ?? 0;
     d.left = this.shown.slice(0, from).reduce((sum, tab) => sum + (this.widths.get(tab.id) ?? 0), 0);
-    d.out = Boolean(d.drop) || (d.canNew && e.local_position.y > e.bounds.height + PULL_OUT * zoom);
+    d.out = Boolean(d.drop) || (d.canNew && !overSidebar && e.local_position.y > e.bounds.height + PULL_OUT * zoom);
     const to = this.landing(d);
     if (to !== d.to && !d.out) {
       // Keep the gap in view when the strip is scrolled.
@@ -365,6 +369,7 @@ export default class Tabs extends View {
     if (this.drag && (!shown.some(tab => tab.id === this.drag.id) || (this.drag.settling && shown.map(tab => tab.id).join() !== this.drag.order))) {
       this.drag = null;
       this.snap = true;
+      this.acx.timer.after(0, () => this.endDrag());
     }
     const snap = this.snap;
     if (snap) { this.snap = false; this.acx.timer.after(60, cx => cx.notify()); }
